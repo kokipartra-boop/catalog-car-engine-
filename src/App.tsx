@@ -15,6 +15,16 @@ import type {
   StockStatus,
 } from './types/catalog';
 import {
+  apiBulkUpdateParts,
+  apiCreatePart,
+  apiDeletePart,
+  apiFetchCatalog,
+  apiIncrementView,
+  apiSubmitQuote,
+  apiToggleWishlist,
+  apiUpdatePart,
+} from './utils/apiClient';
+import {
   MAX_CATALOG_PRICE,
   filterAndSortParts,
   toggleCompareSelection,
@@ -57,22 +67,10 @@ export default function App() {
 
   const loadData = useCallback(async () => {
     try {
-      const [partsRes, analyticsRes] = await Promise.all([
-        fetch('/api/parts'),
-        fetch('/api/analytics'),
-      ]);
-      if (!partsRes.ok) throw new Error('Gagal memuat katalog produk.');
-      const partsData = (await partsRes.json()) as { parts: PartItem[] };
-      setParts(partsData.parts);
-
-      if (analyticsRes.ok) {
-        const analyticsData = (await analyticsRes.json()) as {
-          analytics: AnalyticsSummary;
-          quotes: QuoteRequest[];
-        };
-        setAnalytics(analyticsData.analytics);
-        setQuotes(analyticsData.quotes);
-      }
+      const data = await apiFetchCatalog();
+      setParts(data.parts);
+      setAnalytics(data.analytics);
+      setQuotes(data.quotes);
       setErrorMsg(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Terjadi kesalahan jaringan.');
@@ -139,10 +137,9 @@ export default function App() {
     window.scrollTo(0, 0);
 
     try {
-      const res = await fetch(`/api/parts/${partId}/view`, { method: 'POST' });
-      if (res.ok) {
-        const data = (await res.json()) as { part: PartItem };
-        setParts((prev) => prev.map((p) => (p.id === partId ? data.part : p)));
+      const updated = await apiIncrementView(partId);
+      if (updated) {
+        setParts((prev) => prev.map((p) => (p.id === partId ? updated : p)));
       }
     } catch {
       // Non-blocking analytics call
@@ -166,14 +163,9 @@ export default function App() {
     );
 
     try {
-      const res = await fetch(`/api/parts/${partId}/wishlist`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { part: PartItem };
-        setParts((prev) => prev.map((p) => (p.id === partId ? data.part : p)));
+      const updated = await apiToggleWishlist(partId, action);
+      if (updated) {
+        setParts((prev) => prev.map((p) => (p.id === partId ? updated : p)));
       }
     } catch {
       // Keep optimistic wishlist state
@@ -181,34 +173,17 @@ export default function App() {
   };
 
   const handleCreatePart = async (payload: PartPayload) => {
-    const res = await fetch('/api/parts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Gagal menambah produk.');
-    }
+    await apiCreatePart(payload);
     await loadData();
   };
 
   const handleUpdatePart = async (id: number, payload: Partial<PartPayload>) => {
-    const res = await fetch(`/api/parts/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Gagal memperbarui produk.');
-    }
+    await apiUpdatePart(id, payload);
     await loadData();
   };
 
   const handleDeletePart = async (id: number) => {
-    const res = await fetch(`/api/parts/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('Gagal menghapus produk.');
+    await apiDeletePart(id);
     setCompareIds((prev) => prev.filter((item) => item !== id));
     setWishlistIds((prev) => prev.filter((item) => item !== id));
     await loadData();
@@ -220,27 +195,14 @@ export default function App() {
     priceValue: number;
     stockStatus: StockStatus | 'unchanged';
   }) => {
-    const res = await fetch('/api/parts/bulk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    if (!res.ok) throw new Error('Gagal menjalankan bulk update.');
+    await apiBulkUpdateParts(input);
     await loadData();
   };
 
   const handleSubmitQuote = async (quote: QuoteRequest): Promise<QuoteRequest> => {
-    const res = await fetch('/api/quotes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(quote),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Gagal mengirim penawaran.');
-    }
+    const created = await apiSubmitQuote(quote);
     await loadData();
-    return data.quote as QuoteRequest;
+    return created;
   };
 
   return (

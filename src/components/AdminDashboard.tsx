@@ -10,6 +10,7 @@ import type {
   StockStatus,
   VehicleType,
 } from '../types/catalog';
+import { apiFetchSqlBundle } from '../utils/apiClient';
 import { CATEGORY_LIST, formatRupiah } from '../utils/catalogLogic';
 
 interface AdminDashboardProps {
@@ -114,8 +115,7 @@ export function AdminDashboard({
 
   useEffect(() => {
     if (activeTab === 'sql' && !sqlBundle) {
-      fetch('/api/sql-export')
-        .then((r) => r.json())
+      apiFetchSqlBundle()
         .then((data) => setSqlBundle(data))
         .catch(() => {});
     }
