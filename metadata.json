@@ -1,0 +1,6 @@
+{
+  "name": "KUROGARAGE — Katalog Custom & Modifikasi Otomotif",
+  "description": "Katalog suku cadang modifikasi otomotif dengan pratinjau 360 derajat, konfigurator visual real-time, komparasi spesifikasi, dan panel CMS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
